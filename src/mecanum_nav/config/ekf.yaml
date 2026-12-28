@@ -1,0 +1,36 @@
+# robot_localization EKF: fuses wheel odometry (body-frame velocities) with the IMU gyro.
+# Publishes /odometry/filtered and the odom -> base_footprint TF (mecanum_odom's own TF is switched off).
+# State vector order: [x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az]
+ekf_filter_node:
+  ros__parameters:
+    use_sim_time: true
+    frequency: 50.0
+    two_d_mode: true
+    publish_tf: true
+    predict_to_current_time: true
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    odom0: odom
+    odom0_config: [false, false, false,    # x y z
+                   false, false, false,    # roll pitch yaw
+                   true,  true,  false,    # vx vy vz   (wheel velocities, body frame)
+                   false, false, true,     # vroll vpitch vyaw
+                   false, false, false]    # ax ay az
+    odom0_differential: false
+    odom0_queue_size: 10
+
+    imu0: imu
+    imu0_config: [false, false, false,
+                  false, false, false,     # absolute yaw: set the 6th entry true ONLY after checking that
+                  false, false, false,     #   `ros2 topic echo /imu --field orientation` follows a rotation
+                  false, false, true,      # gyro z (vyaw): always fused
+                  false, false, false]
+    imu0_differential: false
+    imu0_queue_size: 20
+    imu0_remove_gravitational_acceleration: true
+
+    # how fast the filter lets each state change; defaults are fine for a slow ground robot
+    print_diagnostics: false

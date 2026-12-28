@@ -1,0 +1,135 @@
+<?xml version="1.0"?>
+<sdf version="1.8">
+  <!-- Gate world (safety-filter regression): 0.85 m opening at x = 3.8, clutter, two crossing boxes.
+       World name is always obstacle_world so the bridge topics stay the same. -->
+  <world name="obstacle_world">
+    <physics name="1ms" type="dart">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="ignition-gazebo-physics-system" name="ignition::gazebo::systems::Physics"/>
+    <plugin filename="ignition-gazebo-user-commands-system" name="ignition::gazebo::systems::UserCommands"/>
+    <plugin filename="ignition-gazebo-scene-broadcaster-system" name="ignition::gazebo::systems::SceneBroadcaster"/>
+    <plugin filename="ignition-gazebo-sensors-system" name="ignition::gazebo::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="ignition-gazebo-imu-system" name="ignition::gazebo::systems::Imu"/>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground">
+      <static>true</static>
+      <link name="link">
+        <collision name="c">
+          <geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+        </collision>
+        <visual name="v">
+          <geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry>
+          <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Room: interior x in [-6, 6], y in [-4, 4] -->
+    <model name="wall_north">
+      <static>true</static><pose>0 4.1 0.5 0 0 0.0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>12.4 0.2 1.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12.4 0.2 1.0</size></box></geometry>
+          <material><ambient>0.5 0.5 0.55 1</ambient><diffuse>0.5 0.5 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_south">
+      <static>true</static><pose>0 -4.1 0.5 0 0 0.0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>12.4 0.2 1.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12.4 0.2 1.0</size></box></geometry>
+          <material><ambient>0.5 0.5 0.55 1</ambient><diffuse>0.5 0.5 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_east">
+      <static>true</static><pose>6.1 0 0.5 0 0 0.0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.2 8 1.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 8 1.0</size></box></geometry>
+          <material><ambient>0.5 0.5 0.55 1</ambient><diffuse>0.5 0.5 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_west">
+      <static>true</static><pose>-6.1 0 0.5 0 0 0.0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.2 8 1.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 8 1.0</size></box></geometry>
+          <material><ambient>0.5 0.5 0.55 1</ambient><diffuse>0.5 0.5 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_1">
+      <static>true</static><pose>2.5 1.5 0.5 0 0 0.0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>1 1 1.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1 1 1.0</size></box></geometry>
+          <material><ambient>0.8 0.4 0.1 1</ambient><diffuse>0.8 0.4 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="pillar_1">
+      <static>true</static><pose>3.0 -2.0 0.5 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><cylinder><radius>0.3</radius><length>1.0</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.3</radius><length>1.0</length></cylinder></geometry>
+          <material><ambient>0.2 0.5 0.8 1</ambient><diffuse>0.2 0.5 0.8 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="gate_left">
+      <static>true</static><pose>3.8 1.125 0.3 0 0 0.0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.3 1.4 0.6</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.3 1.4 0.6</size></box></geometry>
+          <material><ambient>0.9 0.2 0.2 1</ambient><diffuse>0.9 0.2 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="gate_right">
+      <static>true</static><pose>3.8 -1.125 0.3 0 0 0.0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.3 1.4 0.6</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.3 1.4 0.6</size></box></geometry>
+          <material><ambient>0.9 0.2 0.2 1</ambient><diffuse>0.9 0.2 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="dyn_box">
+      <pose>1.5 -3.0 0.4 0 0 0</pose>
+      <link name="l">
+        <gravity>false</gravity>
+        <inertial>
+          <mass>10</mass>
+          <inertia><ixx>0.667</ixx><iyy>0.667</iyy><izz>0.267</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <collision name="c"><geometry><box><size>0.4 0.4 0.8</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.4 0.4 0.8</size></box></geometry>
+          <material><ambient>0.9 0.7 0.1 1</ambient><diffuse>0.9 0.7 0.1 1</diffuse></material></visual>
+      </link>
+      <plugin filename="ignition-gazebo-velocity-control-system"
+              name="ignition::gazebo::systems::VelocityControl"/>
+    </model>
+    <model name="dyn_box2">
+      <pose>0.6 3.0 0.4 0 0 0</pose>
+      <link name="l">
+        <gravity>false</gravity>
+        <inertial>
+          <mass>10</mass>
+          <inertia><ixx>0.667</ixx><iyy>0.667</iyy><izz>0.267</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <collision name="c"><geometry><box><size>0.4 0.4 0.8</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.4 0.4 0.8</size></box></geometry>
+          <material><ambient>0.9 0.4 0.1 1</ambient><diffuse>0.9 0.4 0.1 1</diffuse></material></visual>
+      </link>
+      <plugin filename="ignition-gazebo-velocity-control-system"
+              name="ignition::gazebo::systems::VelocityControl"/>
+    </model>
+  </world>
+</sdf>

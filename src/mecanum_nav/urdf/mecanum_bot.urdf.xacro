@@ -1,0 +1,224 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="mecanum_bot">
+
+  <xacro:property name="body_l" value="0.40"/>
+  <xacro:property name="body_w" value="0.24"/>
+  <xacro:property name="body_h" value="0.08"/>
+  <xacro:property name="body_m" value="8.0"/>
+  <xacro:property name="wheel_r" value="0.05"/>
+  <xacro:property name="wheel_w" value="0.04"/>
+  <xacro:property name="wheel_m" value="0.4"/>
+  <xacro:property name="wheelbase" value="0.30"/>        <!-- front-back distance -->
+  <xacro:property name="wheel_sep" value="0.30"/>        <!-- left-right distance -->
+  <xacro:property name="lidar_x" value="0.10"/>
+  <xacro:property name="lidar_z" value="0.10"/>          <!-- above base_link -->
+
+  <link name="base_footprint"/>
+  <joint name="footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_r}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <geometry><box size="${body_l} ${body_w} ${body_h}"/></geometry>
+      <material name="blue"><color rgba="0.1 0.3 0.8 1"/></material>
+    </visual>
+    <collision>
+      <geometry><box size="${body_l} ${body_w} ${body_h}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="${body_m}"/>
+      <inertia ixx="${body_m*(body_w*body_w+body_h*body_h)/12}" ixy="0" ixz="0"
+               iyy="${body_m*(body_l*body_l+body_h*body_h)/12}" iyz="0"
+               izz="${body_m*(body_l*body_l+body_w*body_w)/12}"/>
+    </inertial>
+  </link>
+
+  <!-- Front marker so you can see heading -->
+  <link name="front_marker">
+    <visual>
+      <geometry><box size="0.03 0.20 0.02"/></geometry>
+      <material name="red"><color rgba="0.9 0.1 0.1 1"/></material>
+    </visual>
+  </link>
+  <joint name="front_marker_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="front_marker"/>
+    <origin xyz="${body_l/2} 0 ${body_h/2}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 2D LiDAR, mounted above the body so the chassis does not block the scan -->
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+      <material name="lidar_grey"><color rgba="0.2 0.2 0.2 1"/></material>
+    </visual>
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+  </link>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="${lidar_x} 0 ${lidar_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- IMU at the body centre -->
+  <link name="imu_link">
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00001"/>
+    </inertial>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 0.05" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Wheel: cylinder visual, SPHERE collision (single contact point, as in
+       Gazebo's official mecanum example). -->
+  <xacro:macro name="wheel" params="name x y">
+    <link name="${name}_wheel">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+        <material name="black"><color rgba="0.05 0.05 0.05 1"/></material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><sphere radius="${wheel_r}"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <mass value="${wheel_m}"/>
+        <inertia ixx="${wheel_m*(3*wheel_r*wheel_r+wheel_w*wheel_w)/12}" ixy="0" ixz="0"
+                 iyy="${wheel_m*(3*wheel_r*wheel_r+wheel_w*wheel_w)/12}" iyz="0"
+                 izz="${wheel_m*wheel_r*wheel_r/2}"/>
+      </inertial>
+    </link>
+    <joint name="${name}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_wheel"/>
+      <origin xyz="${x} ${y} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.01" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:wheel name="front_left"  x="${ wheelbase/2}" y="${ wheel_sep/2}"/>
+  <xacro:wheel name="front_right" x="${ wheelbase/2}" y="${-wheel_sep/2}"/>
+  <xacro:wheel name="back_left"   x="${-wheelbase/2}" y="${ wheel_sep/2}"/>
+  <xacro:wheel name="back_right"  x="${-wheelbase/2}" y="${-wheel_sep/2}"/>
+
+  <!-- Mecanum roller approximation: full grip along fdir1, none across it.
+       Signs match Gazebo's official mecanum_drive.sdf. NOTE: the URDF->SDF
+       converter drops the frame attribute on fdir1; sim.launch.py adds
+       ignition:expressed_in="base_footprint" so the direction is fixed in the
+       CHASSIS frame instead of rotating with the wheel. -->
+  <gazebo reference="front_left_wheel">
+    <mu1>1.0</mu1><mu2>0.0</mu2><fdir1>1 -1 0</fdir1>
+  </gazebo>
+  <gazebo reference="back_right_wheel">
+    <mu1>1.0</mu1><mu2>0.0</mu2><fdir1>1 -1 0</fdir1>
+  </gazebo>
+  <gazebo reference="front_right_wheel">
+    <mu1>1.0</mu1><mu2>0.0</mu2><fdir1>1 1 0</fdir1>
+  </gazebo>
+  <gazebo reference="back_left_wheel">
+    <mu1>1.0</mu1><mu2>0.0</mu2><fdir1>1 1 0</fdir1>
+  </gazebo>
+
+  <!-- 360-beam GPU LiDAR. ignition_frame_id makes the scan's header.frame_id
+       "lidar_link" (a real TF frame) instead of Gazebo's scoped sensor name. -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <pose>0 0 0 0 0 0</pose>
+      <topic>scan</topic>
+      <ignition_frame_id>lidar_link</ignition_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.12</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- IMU (needs ignition-gazebo-imu-system in the world; the world files load it).
+       Published by Gazebo on imu/raw; imu_relay.py adds covariances and republishes /imu. -->
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <pose>0 0 0 0 0 0</pose>
+      <topic>imu/raw</topic>
+      <ignition_frame_id>imu_link</ignition_frame_id>
+      <update_rate>100</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+  <gazebo>
+    <plugin filename="ignition-gazebo-joint-state-publisher-system"
+            name="ignition::gazebo::systems::JointStatePublisher"/>
+
+    <!-- Fortress 6.18: open-loop wheel velocity control only. It does NOT
+         publish odometry or TF (verified in source). -->
+    <plugin filename="ignition-gazebo-mecanum-drive-system"
+            name="ignition::gazebo::systems::MecanumDrive">
+      <front_left_joint>front_left_wheel_joint</front_left_joint>
+      <front_right_joint>front_right_wheel_joint</front_right_joint>
+      <back_left_joint>back_left_wheel_joint</back_left_joint>
+      <back_right_joint>back_right_wheel_joint</back_right_joint>
+      <wheel_separation>${wheel_sep}</wheel_separation>
+      <wheelbase>${wheelbase}</wheelbase>
+      <wheel_radius>${wheel_r}</wheel_radius>
+      <min_acceleration>-2</min_acceleration>
+      <max_acceleration>2</max_acceleration>
+      <topic>/cmd_vel</topic>
+    </plugin>
+
+    <!-- Ground truth for evaluation only. Never feed this to SLAM/Nav2. -->
+    <plugin filename="ignition-gazebo-odometry-publisher-system"
+            name="ignition::gazebo::systems::OdometryPublisher">
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <dimensions>2</dimensions>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <odom_topic>/ground_truth/odom</odom_topic>
+      <tf_topic>/ground_truth/tf</tf_topic>
+    </plugin>
+  </gazebo>
+</robot>
