@@ -1,0 +1,12 @@
+# Rough shelf positions (metres, map frame) and which side to dock to. These only need to be approximate:
+# ~0.3 m in position and ~40 deg in `dock_normal_deg`. The robot MEASURES the real face (position and
+# orientation) from the LiDAR before docking. dock_normal_deg is the OUTWARD normal of the face you want
+# (the direction from the shelf into the free space where the robot parks). Omit it to dock to the longest
+# face on the side the robot approaches from.
+defaults:
+  approach_dist: 1.5      # survey distance from the shelf centre
+  search_radius: 1.0      # LiDAR returns within this radius of the rough position are considered
+shelves:
+  shelf_a: {x: 4.5, y: 2.8, dock_normal_deg: -85.0}
+  shelf_b: {x: -4.6, y: 0.7, dock_normal_deg: 10.0}
+  shelf_c: {x: 1.1, y: -2.8, dock_normal_deg: 100.0}

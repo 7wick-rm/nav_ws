@@ -22,6 +22,11 @@ Every cycle it
   4. evades even when no command is arriving (idle robot, obstacle coming), and
      sends a zero if the controller goes silent while the robot is moving.
 
+Dock mode: the mission can publish /dock_target = [x1, y1, x2, y2, radius] (odom frame, refreshed
+at >= 2 Hz). Obstacle points within `radius` of that segment (the shelf face being docked to) are
+ignored, so the robot can close to a few centimetres; everything else, including every moving
+obstacle, stays protected. If the target is not refreshed for `dock_timeout` s it is forgotten.
+
 Clearance = distance between the robot's square footprint and any obstacle
 point, minus a margin (static_margin + margin_per_speed * obstacle speed).
 """
@@ -39,6 +44,7 @@ try:  # ROS imports are optional so the core logic can be unit-tested offline
     from rclpy.time import Time
     from sensor_msgs.msg import LaserScan
     from tf2_ros import Buffer, TransformException, TransformListener
+    from std_msgs.msg import Float64MultiArray
     from visualization_msgs.msg import Marker, MarkerArray
 except ImportError:  # pragma: no cover
     Node = object
@@ -54,7 +60,7 @@ DEFAULTS = dict(
     gate=0.6, track_window=0.6, min_track_span=0.3, speed_deadband=0.15,
     static_extent=1.2, max_speed=1.5, max_miss=5,
     w_speed=1.0, w_hyst=0.3, w_clear=1.0, clearance_pref=0.15, resume_after=1.0,
-    dyn_streak=3, min_dyn_points=5, occl_look=4, occl_margin=0.15, show_static=False,
+    dyn_streak=3, min_dyn_points=5, occl_look=4, occl_margin=0.15, show_static=False, dock_timeout=1.0,
 )
 
 
@@ -335,6 +341,24 @@ def choose_velocity(cfg, taus, grid, v_cmd_b, v_prev_b, pose, v_now_b, obs):
     return C[k], info
 
 
+def exclude_near_segment(obs, seg, radius):
+    """Drop obstacle points within `radius` of the segment seg = (x1, y1, x2, y2). Returns obs or None."""
+    if obs is None:
+        return None
+    P0, V, M = obs
+    a, b = np.array(seg[:2], dtype=float), np.array(seg[2:4], dtype=float)
+    ab = b - a
+    den = float(ab @ ab)
+    t = np.clip(((P0 - a) @ ab) / den, 0.0, 1.0) if den > 1e-9 else np.zeros(len(P0))
+    foot = a + t[:, None] * ab
+    keep = np.hypot(*(P0 - foot).T) > radius
+    if keep.all():
+        return obs
+    if not keep.any():
+        return None
+    return P0[keep], V[keep], M[keep]
+
+
 # --------------------------------------------------------------------------
 # ROS node
 # --------------------------------------------------------------------------
@@ -355,7 +379,10 @@ class DynamicSafetyFilter(Node):
         self.create_subscription(Twist, 'cmd_vel_nav', self.on_cmd, 10)
         self.create_subscription(Odometry, 'odom', self.on_odom, 10)
         self.create_subscription(LaserScan, 'scan', self.on_scan, qos_profile_sensor_data)
+        self.create_subscription(Float64MultiArray, 'dock_target', self.on_dock, 10)
         self.create_timer(0.05, self.step)
+        self.dock = None
+        self.dock_t = -1e9
 
         self.cmd = (0.0, 0.0, 0.0)
         self.cmd_t = -1e9
@@ -375,6 +402,11 @@ class DynamicSafetyFilter(Node):
     def on_cmd(self, msg):
         self.cmd = (msg.linear.x, msg.linear.y, msg.angular.z)
         self.cmd_t = self.now()
+
+    def on_dock(self, msg):
+        if len(msg.data) >= 5:
+            self.dock = np.array(msg.data[:5], dtype=float)
+            self.dock_t = self.now()
 
     def on_odom(self, msg):
         p = msg.pose.pose
@@ -456,6 +488,10 @@ class DynamicSafetyFilter(Node):
             self.publish(np.zeros(2), 0.0)
             return
         obs = None if scan_stale else self.tracker.obstacle_points(now, (x, y))
+        if self.dock is not None and now - self.dock_t <= self.cfg['dock_timeout']:
+            obs = exclude_near_segment(obs, self.dock[:4], self.dock[4])
+            self.get_logger().info('dock mode: ignoring the shelf face being docked to',
+                                   throttle_duration_sec=5.0)
         out, info = choose_velocity(self.cfg, self.taus, self.grid, v_cmd, self.prev_out,
                                     (x, y, yaw), (vxb, vyb), obs)
 
