@@ -23,7 +23,57 @@
   <link name="base_link">
     <visual>
       <geometry><box size="${body_l} ${body_w} ${body_h}"/></geometry>
-      <material name="blue"><color rgba="0.1 0.3 0.8 1"/></material>
+      <material name="shell"><color rgba="0.92 0.93 0.95 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 ${body_h/2 + 0.003}"/>
+      <geometry><box size="0.30 0.17 0.006"/></geometry>
+      <material name="deck"><color rgba="0.16 0.17 0.20 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 ${body_h/2 + 0.007}"/>
+      <geometry><box size="0.30 0.035 0.002"/></geometry>
+      <material name="stripe"><color rgba="0.08 0.35 0.85 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="${body_l/2 + 0.012} 0 -0.012"/>
+      <geometry><box size="0.024 ${body_w - 0.02} 0.034"/></geometry>
+      <material name="bumper"><color rgba="0.12 0.12 0.14 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="${-body_l/2 - 0.012} 0 -0.012"/>
+      <geometry><box size="0.024 ${body_w - 0.02} 0.034"/></geometry>
+      <material name="bumper"><color rgba="0.12 0.12 0.14 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 ${body_w/2 + 0.004} -0.014"/>
+      <geometry><box size="${body_l - 0.10} 0.008 0.014"/></geometry>
+      <material name="bumper"><color rgba="0.12 0.12 0.14 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 ${-body_w/2 - 0.004} -0.014"/>
+      <geometry><box size="${body_l - 0.10} 0.008 0.014"/></geometry>
+      <material name="bumper"><color rgba="0.12 0.12 0.14 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="${body_l/2 + 0.0005} 0.07 0.008"/>
+      <geometry><box size="0.002 0.05 0.012"/></geometry>
+      <material name="eye"><color rgba="0.2 0.9 1.0 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="${body_l/2 + 0.0005} -0.07 0.008"/>
+      <geometry><box size="0.002 0.05 0.012"/></geometry>
+      <material name="eye"><color rgba="0.2 0.9 1.0 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="-0.09 0 ${body_h/2 + 0.012}"/>
+      <geometry><cylinder radius="0.058" length="0.012"/></geometry>
+      <material name="flange"><color rgba="0.70 0.72 0.76 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="-0.09 0 ${body_h/2 + 0.019}"/>
+      <geometry><cylinder radius="0.040" length="0.004"/></geometry>
+      <material name="flange_top"><color rgba="0.30 0.32 0.36 1"/></material>
     </visual>
     <collision>
       <geometry><box size="${body_l} ${body_w} ${body_h}"/></geometry>
@@ -53,7 +103,12 @@
   <link name="lidar_link">
     <visual>
       <geometry><cylinder radius="0.04" length="0.05"/></geometry>
-      <material name="lidar_grey"><color rgba="0.2 0.2 0.2 1"/></material>
+      <material name="lidar_grey"><color rgba="0.14 0.14 0.16 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.028"/>
+      <geometry><cylinder radius="0.030" length="0.008"/></geometry>
+      <material name="lidar_cap"><color rgba="0.85 0.2 0.15 1"/></material>
     </visual>
     <inertial>
       <mass value="0.1"/>
@@ -68,6 +123,10 @@
 
   <!-- IMU at the body centre -->
   <link name="imu_link">
+    <visual>
+      <geometry><box size="0.03 0.03 0.012"/></geometry>
+      <material name="imu_pcb"><color rgba="0.1 0.5 0.2 1"/></material>
+    </visual>
     <inertial>
       <mass value="0.01"/>
       <inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00001"/>
@@ -81,13 +140,117 @@
 
   <!-- Wheel: cylinder visual, SPHERE collision (single contact point, as in
        Gazebo's official mecanum example). -->
-  <xacro:macro name="wheel" params="name x y">
+  <xacro:macro name="wheel" params="name x y hand">
     <link name="${name}_wheel">
       <visual>
         <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
-        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
-        <material name="black"><color rgba="0.05 0.05 0.05 1"/></material>
+        <geometry><cylinder radius="0.030" length="0.046"/></geometry>
+        <material name="hub"><color rgba="0.72 0.74 0.78 1"/></material>
       </visual>
+      <visual>
+        <origin xyz="0 0.026 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="0.040" length="0.006"/></geometry>
+        <material name="hub_plate"><color rgba="0.55 0.58 0.63 1"/></material>
+      </visual>
+      <visual>
+        <origin xyz="0 -0.026 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="0.040" length="0.006"/></geometry>
+        <material name="hub_plate"><color rgba="0.55 0.58 0.63 1"/></material>
+      </visual>
+      <xacro:if value="${hand &gt; 0}">
+        <visual>
+          <origin xyz="0.03900 0 0.00000" rpy="-0.78540 -0.00000 0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="0.02988 0 0.02507" rpy="-0.78540 -0.69813 -0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="0.00677 0 0.03841" rpy="-0.78540 -1.39626 -0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="-0.01950 0 0.03377" rpy="2.35619 -1.04720 3.14159"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="-0.03665 0 0.01334" rpy="2.35619 -0.34907 3.14159"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="-0.03665 0 -0.01334" rpy="2.35619 0.34907 3.14159"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="-0.01950 0 -0.03377" rpy="2.35619 1.04720 3.14159"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="0.00677 0 -0.03841" rpy="-0.78540 1.39626 0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="0.02988 0 -0.02507" rpy="-0.78540 0.69813 0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+      </xacro:if>
+      <xacro:unless value="${hand &gt; 0}">
+        <visual>
+          <origin xyz="0.03900 0 0.00000" rpy="0.78540 -0.00000 -0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="0.02988 0 0.02507" rpy="0.78540 -0.69813 -0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="0.00677 0 0.03841" rpy="0.78540 -1.39626 -0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="-0.01950 0 0.03377" rpy="-2.35619 -1.04720 3.14159"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="-0.03665 0 0.01334" rpy="-2.35619 -0.34907 3.14159"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="-0.03665 0 -0.01334" rpy="-2.35619 0.34907 3.14159"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="-0.01950 0 -0.03377" rpy="-2.35619 1.04720 3.14159"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="0.00677 0 -0.03841" rpy="0.78540 1.39626 0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+        <visual>
+          <origin xyz="0.02988 0 -0.02507" rpy="0.78540 0.69813 0.00000"/>
+          <geometry><cylinder radius="0.0115" length="0.034"/></geometry>
+          <material name="roller"><color rgba="0.13 0.13 0.15 1"/></material>
+        </visual>
+      </xacro:unless>
       <collision>
         <origin xyz="0 0 0" rpy="0 0 0"/>
         <geometry><sphere radius="${wheel_r}"/></geometry>
@@ -109,10 +272,10 @@
     </joint>
   </xacro:macro>
 
-  <xacro:wheel name="front_left"  x="${ wheelbase/2}" y="${ wheel_sep/2}"/>
-  <xacro:wheel name="front_right" x="${ wheelbase/2}" y="${-wheel_sep/2}"/>
-  <xacro:wheel name="back_left"   x="${-wheelbase/2}" y="${ wheel_sep/2}"/>
-  <xacro:wheel name="back_right"  x="${-wheelbase/2}" y="${-wheel_sep/2}"/>
+  <xacro:wheel name="front_left"  x="${ wheelbase/2}" y="${ wheel_sep/2}" hand="1"/>
+  <xacro:wheel name="front_right" x="${ wheelbase/2}" y="${-wheel_sep/2}" hand="-1"/>
+  <xacro:wheel name="back_left"   x="${-wheelbase/2}" y="${ wheel_sep/2}" hand="-1"/>
+  <xacro:wheel name="back_right"  x="${-wheelbase/2}" y="${-wheel_sep/2}" hand="1"/>
 
   <!-- Mecanum roller approximation: full grip along fdir1, none across it.
        Signs match Gazebo's official mecanum_drive.sdf. NOTE: the URDF->SDF

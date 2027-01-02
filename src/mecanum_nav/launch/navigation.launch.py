@@ -1,5 +1,7 @@
 import os
 
+import yaml
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
@@ -9,14 +11,15 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 ODOM = '/odometry/filtered'
-# moving boxes (must match tools/make_world.py LANES): name, along_x, direction, speed, half_range
-DYNAMIC = [('dyn_box1', False, 1.0, 0.40, 2.2), ('dyn_box2', False, -1.0, 0.30, 1.95),
-           ('dyn_box3', True, 1.0, 0.35, 2.3), ('dyn_box4', False, 1.0, 0.25, 2.0)]
+# moving vehicles come from config/city_lanes.yaml, written by tools/make_city.py together with the world (one source of truth)
+
 
 
 def generate_launch_description():
     pkg = get_package_share_directory('mecanum_nav')
     params = os.path.join(pkg, 'config', 'nav2_params.yaml')
+    with open(os.path.join(pkg, 'config', 'city_lanes.yaml')) as f:
+        lanes = yaml.safe_load(f)['lanes']
 
     sim = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(pkg, 'launch', 'sim.launch.py')),
@@ -25,14 +28,14 @@ def generate_launch_description():
 
     dyn_bridge = Node(
         package='ros_gz_bridge', executable='parameter_bridge', name='dyn_box_bridge',
-        arguments=[f'/model/{n}/cmd_vel@geometry_msgs/msg/Twist]ignition.msgs.Twist' for n, *_ in DYNAMIC],
+        arguments=[f"/model/{l['name']}/cmd_vel@geometry_msgs/msg/Twist]ignition.msgs.Twist" for l in lanes],
         parameters=[{'use_sim_time': True}], output='screen')
     enabled = ParameterValue(LaunchConfiguration('dynamic'), value_type=bool)
     drivers = [Node(
         package='mecanum_nav', executable='dynamic_obstacle.py', name=f'dynamic_obstacle_{i + 1}',
-        parameters=[{'use_sim_time': True, 'enabled': enabled, 'model': n, 'along_x': ax,
-                     'direction': d, 'speed': sp, 'half_range': hr, 'start_delay': 3.0}],
-        output='screen') for i, (n, ax, d, sp, hr) in enumerate(DYNAMIC)]
+        parameters=[{'use_sim_time': True, 'enabled': enabled, 'model': l['name'], 'along_x': l['along_x'],
+                     'direction': l['direction'], 'speed': l['speed'], 'half_range': l['half_range'], 'start_delay': 3.0}],
+        output='screen') for i, l in enumerate(lanes)]
 
     # last line of defence: everything that moves the base goes through it
     safety = Node(
@@ -68,8 +71,8 @@ def generate_launch_description():
                                             controller, planner, behaviors, bt_navigator, lifecycle_nav])
 
     return LaunchDescription([
-        DeclareLaunchArgument('world', default_value='warehouse_world.sdf'),
-        DeclareLaunchArgument('map', default_value=os.path.join(pkg, 'maps', 'warehouse.yaml'),
+        DeclareLaunchArgument('world', default_value='city_world.sdf'),
+        DeclareLaunchArgument('map', default_value=os.path.join(pkg, 'maps', 'city.yaml'),
                               description='occupancy map (yaml) of the world; tools/make_map.py can generate one'),
         DeclareLaunchArgument('dynamic', default_value='true', description='false = keep the crossing boxes parked'),
         DeclareLaunchArgument('drift', default_value='true', description='inject wheel-odometry scale errors'),

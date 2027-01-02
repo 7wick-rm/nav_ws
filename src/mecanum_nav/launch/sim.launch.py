@@ -50,7 +50,10 @@ def generate_launch_description():
     drift = LaunchConfiguration('drift')
     world = PathJoinSubstitution([pkg, 'worlds', LaunchConfiguration('world')])
 
-    gz = ExecuteProcess(cmd=['ign', 'gazebo', '-r', world], output='screen')
+    # city textures are referenced as model://mecanum_city/textures/...: put <share>/models on Gazebo's resource path
+    resource_path = os.path.join(pkg, 'models') + ':' + os.environ.get('IGN_GAZEBO_RESOURCE_PATH', '')
+    gz = ExecuteProcess(cmd=['ign', 'gazebo', '-r', world], output='screen',
+                        additional_env={'IGN_GAZEBO_RESOURCE_PATH': resource_path})
 
     rsp = Node(
         package='robot_state_publisher', executable='robot_state_publisher',
@@ -108,7 +111,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz2'),
         DeclareLaunchArgument('world', default_value='obstacle_world.sdf',
-                              description='obstacle_world.sdf (mapping), nav_world.sdf, gate_world.sdf'),
+                              description='obstacle_world.sdf (plain mapping world), gate_world.sdf, city_world.sdf'),
         DeclareLaunchArgument('ekf', default_value='true',
                               description='true: robot_localization EKF fuses wheel odometry + IMU'),
         DeclareLaunchArgument('drift', default_value='false',

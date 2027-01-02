@@ -77,6 +77,7 @@ class ShelfMission(Node):
         self.scan = None
         self.create_subscription(LaserScan, 'scan', lambda m: setattr(self, 'scan', m), qos_profile_sensor_data)
         self.dock_seg = None                                    # odom-frame segment, refreshed while docked
+        self.last_tf_error = ''
 
     # ------------------------------------------------------------------ helpers
     def now_s(self):
@@ -98,9 +99,34 @@ class ShelfMission(Node):
     def pose(self, target, source='base_footprint'):
         try:
             t = self.tf_buffer.lookup_transform(target, source, Time()).transform
-        except TransformException:
+        except TransformException as e:
+            self.last_tf_error = str(e)
             return None
         return np.array([t.translation.x, t.translation.y]), yaw_of(t.rotation)
+
+    def wait_pose(self, target, timeout_s):
+        """Spin until the transform exists (the TF buffer only fills while the node spins)."""
+        end = time.monotonic() + timeout_s
+        p = self.pose(target)
+        while p is None and rclpy.ok() and time.monotonic() < end:
+            rclpy.spin_once(self, timeout_sec=0.05)
+            p = self.pose(target)
+        return p
+
+    def wait_for_localization(self, timeout_s=30.0):
+        if self.wait_pose('map', timeout_s) is not None:
+            return True
+        # say WHICH link of map -> odom -> base_footprint is missing
+        links = (('map', 'odom', 'AMCL publishes this; it needs a pose estimate and scans'),
+                 ('odom', 'base_footprint', 'the EKF publishes this (is sim.launch.py running with ekf:=true?)'))
+        print(f'FAIL: no map->base_footprint transform after {timeout_s:.0f} s. Link by link:')
+        for a, b, who in links:
+            ok = self.tf_buffer.can_transform(a, b, Time())
+            print(f'   {a:5s} -> {b:15s}: {"ok" if ok else "MISSING  <- " + who}')
+        print(f'   last TF error: {self.last_tf_error}')
+        print('   Try: ros2 run tf2_ros tf2_echo map odom ; if AMCL is mislocalized or has no pose, set one with the')
+        print('   RViz "2D Pose Estimate" tool (or ros2 run mecanum_nav teleport.py 0 0 0).')
+        return False
 
     def send(self, v, wz=0.0):
         m = Twist()
@@ -257,9 +283,9 @@ class ShelfMission(Node):
         print(f'\n--- {name}: rough position ({centre[0]:.2f}, {centre[1]:.2f}), side hint {hint} ---')
         self.set_inflation(True)
         for attempt in range(2):
-            pm = self.pose('map')
+            pm = self.wait_pose('map', 10.0)
             if pm is None:
-                print('   no map->base TF (is AMCL localized?)')
+                print(f'   no map->base TF after 10 s ({self.last_tf_error})')
                 return out
             n_h = np.array([math.cos(math.radians(hint)), math.sin(math.radians(hint))]) if hint is not None else \
                 (pm[0] - centre) / max(1e-6, float(np.hypot(*(pm[0] - centre))))
@@ -326,6 +352,9 @@ class ShelfMission(Node):
             return 1
         if not self.spin_until(lambda: self.scan is not None, 10.0):
             print('FAIL: no /scan')
+            return 1
+        print('waiting for localization (map -> odom -> base_footprint) ...')
+        if not self.wait_for_localization():
             return 1
         results = [self.visit(n, shelves[n], defaults, side) for n in order]
         print('\n=== mission summary ===')
